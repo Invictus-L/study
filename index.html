@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0d1117" />
+  <title>11408 & CET-6 作战终端</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #39d353;
+      --cyan: #58a6ff;
+      --amber: #d29922;
+      --red: #f85149;
+      --purple: #bc8cff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.5;
+      padding: 20px;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .brand h1 { font-size: 1.2rem; color: var(--green); letter-spacing: 0.5px; }
+    .brand span { font-size: 0.8rem; color: var(--muted); }
+    .stats-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .stat-pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .coin-val { color: var(--amber); font-weight: bold; }
+    .streak-val { color: var(--green); font-weight: bold; }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+    .sync-dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .sync-dot.busy { background: var(--amber); }
+    .sync-dot.err { background: var(--red); }
+
+    button {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--cyan); color: var(--cyan); }
+    button.primary { background: #238636; border-color: #2ea043; color: #fff; }
+    button.primary:hover { background: #2ea043; color: #fff; }
+
+    /* Panel */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 20px;
+      position: relative;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .panel-title { font-size: 0.95rem; font-weight: 600; color: var(--cyan); }
+
+    /* Boss HP */
+    .boss-bar-wrap {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      height: 28px;
+      overflow: hidden;
+      position: relative;
+    }
+    .boss-hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #b62324, #f85149);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .boss-hp-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: bold;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+    .boss-shake { animation: shake 0.3s ease; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .crit-float {
+      position: absolute;
+      right: 24px;
+      top: 10px;
+      color: var(--amber);
+      font-weight: bold;
+      font-size: 1.1rem;
+      pointer-events: none;
+      animation: floatUp 0.9s forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-28px) scale(1.2); }
+    }
+
+    /* Top Grid */
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 768px) { .top-grid { grid-template-columns: 1fr; } }
+
+    /* Timer */
+    .timer-display {
+      font-size: 2.6rem;
+      font-weight: bold;
+      text-align: center;
+      color: var(--text);
+      margin: 8px 0 12px;
+      letter-spacing: 2px;
+    }
+    .timer-display.warning { color: var(--red); animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: 0.5; } }
+    .timer-controls, .timer-presets {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .timer-tip {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 6px;
+    }
+
+    /* Heatmap */
+    .heatmap-grid {
+      display: grid;
+      grid-template-rows: repeat(7, 1fr);
+      grid-auto-flow: column;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 4px 0;
+    }
+    .heat-cell {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: #161b22;
+      border: 1px solid #21262d;
+    }
+    .heat-1 { background: #0e4429; border-color: #0e4429; }
+    .heat-2 { background: #006d32; border-color: #006d32; }
+    .heat-3 { background: #26a641; border-color: #26a641; }
+    .heat-4 { background: #39d353; border-color: #39d353; }
+
+    /* 3-Track Tasks */
+    .tracks-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 900px) { .tracks-grid { grid-template-columns: 1fr; } }
+
+    .track-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+    .track-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .track-title { font-weight: bold; font-size: 1rem; }
+    .tag-en { color: var(--cyan); }
+    .tag-math { color: var(--purple); }
+    .tag-408 { color: var(--green); }
+
+    .task-list { list-style: none; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .task-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 6px;
+      transition: all 0.15s;
+    }
+    .task-item.done { opacity: 0.55; border-color: #238636; }
+    .task-item.done .task-name { text-decoration: line-through; color: var(--muted); }
+    .task-left { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; }
+    .task-checkbox { width: 18px; height: 18px; accent-color: var(--green); cursor: pointer; }
+    .task-name { font-size: 0.9rem; }
+    .task-reward { font-size: 0.78rem; color: var(--amber); white-space: nowrap; }
+    .del-btn { background: transparent; border: none; color: var(--muted); padding: 2px 6px; font-size: 0.85rem; }
+    .del-btn:hover { color: var(--red); border: none; }
+
+    .add-row { display: flex; gap: 6px; margin-top: 12px; }
+    input[type="text"], input[type="number"], input[type="password"] {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    input:focus { border-color: var(--cyan); }
+    .add-row input[type="text"] { flex: 1; min-width: 0; }
+    .add-row input[type="number"] { width: 64px; }
+
+    /* Shop */
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .shop-item {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .shop-info h4 { font-size: 0.9rem; margin-bottom: 4px; }
+    .shop-cost { font-size: 0.8rem; color: var(--amber); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+    }
+    .modal-box h3 { color: var(--cyan); margin-bottom: 12px; font-size: 1.05rem; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    .form-group input { width: 100%; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #161b22;
+      border: 1px solid var(--green);
+      color: var(--green);
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.25s;
+      pointer-events: none;
+      z-index: 1100;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <h1 class="mono">&gt;_ 11408 &amp; CET-6 作战终端</h1>
+      <span id="todayDate" class="mono"></span>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-pill mono">金币: <span class="coin-val" id="coinDisplay">0</span></div>
+      <div class="stat-pill mono">今日完成: <span class="streak-val" id="todayCount">0</span></div>
+      <button onclick="openSyncModal()" title="配置 GitHub Gist 云同步">
+        <span class="sync-dot" id="syncDot"></span> <span id="syncLabel">云同步设置</span>
+      </button>
+      <button onclick="pullFromCloud(true)" title="手动拉取云端最新进度">🔄 同步</button>
+      <button onclick="resetTodayTasks()">重置今日</button>
+    </div>
+  </header>
+
+  <!-- Boss Panel -->
+  <section class="panel" id="bossPanel">
+    <div class="panel-header">
+      <div class="panel-title mono" id="bossNameDisplay">ELITE BOSS: 12月英语六级 (425+)</div>
+      <div style="display:flex; gap:8px;">
+        <button onclick="editBoss()">切换/编辑 Boss</button>
+        <button onclick="resetBossHp()">满血复活</button>
+      </div>
+    </div>
+    <div class="boss-bar-wrap">
+      <div class="boss-hp-fill" id="bossHpFill" style="width: 100%;"></div>
+      <div class="boss-hp-text mono" id="bossHpText">1000 / 1000 HP</div>
+    </div>
+  </section>
+
+  <!-- Timer + Heatmap -->
+  <div class="top-grid">
+    <section class="panel" style="margin-bottom:0;">
+      <div class="panel-header">
+        <div class="panel-title mono">⏱ 8分钟防空转计时器</div>
+      </div>
+      <div class="timer-display mono" id="timerDisplay">08:00</div>
+      <div class="timer-presets">
+        <button onclick="setTimer(5)">5分</button>
+        <button onclick="setTimer(8)">8分(推荐)</button>
+        <button onclick="setTimer(15)">15分</button>
+        <button onclick="setTimer(25)">25分(番茄)</button>
+      </div>
+      <div class="timer-controls">
+        <button class="primary" id="timerToggleBtn" onclick="toggleTimer()">开始计时</button>
+        <button onclick="resetTimer()">重置</button>
+      </div>
+      <div class="timer-tip" id="timerTip">单题卡壳超 8 分钟立刻停笔看解析，拒绝内耗。</div>
+    </section>
+
+    <section class="panel" style="margin-bottom:0;">
+      <div class="panel-header">
+        <div class="panel-title mono">🟩 作战记录热力图 (近14周)</div>
+        <span style="font-size:0.78rem; color:var(--muted);">每天点亮一格，守住底线</span>
+      </div>
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+    </section>
+  </div>
+
+  <!-- 3-Track Tasks -->
+  <div class="tracks-grid">
+    <div class="track-card">
+      <div class="track-header">
+        <span class="track-title tag-en">📘 英语 / 六级</span>
+        <span class="mono" style="font-size:0.8rem; color:var(--muted);" id="count-en">0/0</span>
+      </div>
+      <ul class="task-list" id="list-en"></ul>
+      <div class="add-row">
+        <input type="text" id="input-en" placeholder="新增英语任务..." />
+        <input type="number" id="coin-en" value="30" min="5" step="5" />
+        <button onclick="addTask('en')">+</button>
+      </div>
+    </div>
+
+    <div class="track-card">
+      <div class="track-header">
+        <span class="track-title tag-math">📐 考研数学</span>
+        <span class="mono" style="font-size:0.8rem; color:var(--muted);" id="count-math">0/0</span>
+      </div>
+      <ul class="task-list" id="list-math"></ul>
+      <div class="add-row">
+        <input type="text" id="input-math" placeholder="新增数学任务..." />
+        <input type="number" id="coin-math" value="40" min="5" step="5" />
+        <button onclick="addTask('math')">+</button>
+      </div>
+    </div>
+
+    <div class="track-card">
+      <div class="track-header">
+        <span class="track-title tag-408">💻 408 / 专业课</span>
+        <span class="mono" style="font-size:0.8rem; color:var(--muted);" id="count-408">0/0</span>
+      </div>
+      <ul class="task-list" id="list-408"></ul>
+      <div class="add-row">
+        <input type="text" id="input-408" placeholder="新增 408 任务..." />
+        <input type="number" id="coin-408" value="35" min="5" step="5" />
+        <button onclick="addTask('408')">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reward Shop -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title mono">🛒 摸鱼兑换商店 (无负罪感休息)</div>
+    </div>
+    <div class="shop-grid" id="shopGrid"></div>
+    <div class="add-row" style="max-width: 480px;">
+      <input type="text" id="shopNameInput" placeholder="自定义奖励，如：点杯奶茶 / 刷视频30分钟" />
+      <input type="number" id="shopCostInput" value="50" min="10" step="10" />
+      <button onclick="addShopItem()">添加奖励</button>
+    </div>
+  </section>
+
+  <!-- Cloud Sync Modal -->
+  <div class="modal-backdrop" id="syncModal">
+    <div class="modal-box">
+      <h3 class="mono">☁️ GitHub Gist 云同步设置</h3>
+      <p style="font-size:0.82rem; color:var(--muted); margin-bottom:14px;">
+        凭据仅保存在当前设备的浏览器本地，不会上传。对应云端文件名：<span class="mono" style="color:var(--green);">study.json</span>
+      </p>
+      <div class="form-group">
+        <label>Gist ID（网址末尾那串字母数字）</label>
+        <input type="text" id="cfgGistId" placeholder="例如：a1b2c3d4e5f6..." />
+      </div>
+      <div class="form-group">
+        <label>GitHub Token（ghp_ 开头）</label>
+        <input type="password" id="cfgToken" placeholder="ghp_xxxxxxxxxxxx" />
+      </div>
+      <div class="modal-actions">
+        <button onclick="closeSyncModal()">取消</button>
+        <button onclick="saveSyncConfig(false)">强制推送本地到云端</button>
+        <button class="primary" onclick="saveSyncConfig(true)">保存并同步</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="mono"></div>
+
+  <script>
+    const STORAGE_KEY = 'study_combat_terminal_v1';
+    const SYNC_CFG_KEY = 'study_sync_config_v1';
+    const GIST_FILENAME = 'study.json';
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    const defaultState = {
+      lastDate: getTodayStr(),
+      coins: 0,
+      boss: { name: 'ELITE BOSS: 12月英语六级 (425+)', hp: 1000, maxHp: 1000 },
+      tasks: {
+        en: [
+          { id: 'e1', text: '六级听力精听 1 篇', coins: 30, done: false },
+          { id: 'e2', text: '六级阅读真题 2 篇', coins: 30, done: false },
+          { id: 'e3', text: '翻译/作文核心句型过一遍', coins: 20, done: false }
+        ],
+        math: [
+          { id: 'm1', text: '基础30讲概念与例题复盘', coins: 30, done: false },
+          { id: 'm2', text: '660题限时刷题 5 道', coins: 40, done: false },
+          { id: 'm3', text: '昨日错题闭环重做', coins: 30, done: false }
+        ],
+        '408': [
+          { id: 'c1', text: '计组/计网核心章节梳理', coins: 35, done: false },
+          { id: 'c2', text: '课后习题 / 真题 5 道', coins: 35, done: false }
+        ]
+      },
+      shop: [
+        { id: 's1', name: '安心摸鱼 / 刷视频 30 分钟', cost: 50 },
+        { id: 's2', name: '点一杯奶茶 / 好喝的', cost: 120 },
+        { id: 's3', name: '今晚免罪打游戏 1 小时', cost: 150 }
+      ],
+      history: {}
+    };
+
+    let state = loadLocalState();
+    let syncConfig = loadSyncConfig();
+    let pushTimer = null;
+
+    function normalizeCrossDay(obj) {
+      const today = getTodayStr();
+      if (obj.lastDate !== today) {
+        ['en', 'math', '408'].forEach(cat => {
+          if (obj.tasks && obj.tasks[cat]) {
+            obj.tasks[cat].forEach(t => t.done = false);
+          }
+        });
+        obj.lastDate = today;
+      }
+      return obj;
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        return normalizeCrossDay(JSON.parse(raw));
+      } catch (e) {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function loadSyncConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(SYNC_CFG_KEY)) || { gistId: '', token: '' };
+      } catch (e) {
+        return { gistId: '', token: '' };
+      }
+    }
+
+    function setSyncStatus(status, label) {
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncLabel');
+      dot.className = 'sync-dot ' + status;
+      txt.textContent = label;
+    }
+
+    function saveState(triggerCloud = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (triggerCloud && syncConfig.gistId && syncConfig.token) {
+        clearTimeout(pushTimer);
+        setSyncStatus('busy', '同步中...');
+        pushTimer = setTimeout(() => pushToCloud(false), 700);
+      }
+    }
+
+    async function pullFromCloud(showNotice = false) {
+      if (!syncConfig.gistId || !syncConfig.token) {
+        setSyncStatus('', '云同步设置');
+        if (showNotice) openSyncModal();
+        return;
+      }
+      setSyncStatus('busy', '拉取中...');
+      try {
+        const res = await fetch(`https://api.github.com/gists/${syncConfig.gistId}`, {
+          headers: {
+            'Authorization': `Bearer ${syncConfig.token}`,
+            'Accept': 'application/vnd.github+json'
+          },
+          cache: 'no-store'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const file = data.files && data.files[GIST_FILENAME];
+        if (!file) throw new Error(`未找到 ${GIST_FILENAME}`);
+
+        const parsed = JSON.parse(file.content || '{}');
+        // 如果云端是刚建好的空 {}，则把本地默认数据推送上去
+        if (!parsed.tasks || !parsed.boss) {
+          await pushToCloud(showNotice);
+          return;
+        }
+        state = normalizeCrossDay(parsed);
+        render(false);
+        setSyncStatus('ok', '已同步');
+        if (showNotice) showToast('☁️ 已拉取云端最新进度');
+      } catch (err) {
+        setSyncStatus('err', '同步失败');
+        if (showNotice) showToast(`同步失败：${err.message}`);
+      }
+    }
+
+    async function pushToCloud(showNotice = false) {
+      if (!syncConfig.gistId || !syncConfig.token) return;
+      setSyncStatus('busy', '上传中...');
+      try {
+        const res = await fetch(`https://api.github.com/gists/${syncConfig.gistId}`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${syncConfig.token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            files: {
+              [GIST_FILENAME]: { content: JSON.stringify(state, null, 2) }
+            }
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setSyncStatus('ok', '已同步');
+        if (showNotice) showToast('☁️ 本地进度已推送到云端');
+      } catch (err) {
+        setSyncStatus('err', '上传失败');
+        if (showNotice) showToast(`上传失败：${err.message}`);
+      }
+    }
+
+    function openSyncModal() {
+      document.getElementById('cfgGistId').value = syncConfig.gistId || '';
+      document.getElementById('cfgToken').value = syncConfig.token || '';
+      document.getElementById('syncModal').classList.add('open');
+    }
+
+    function closeSyncModal() {
+      document.getElementById('syncModal').classList.remove('open');
+    }
+
+    async function saveSyncConfig(shouldPull) {
+      const gistId = document.getElementById('cfgGistId').value.trim();
+      const token = document.getElementById('cfgToken').value.trim();
+      if (!gistId || !token) {
+        showToast('请同时填写 Gist ID 和 Token');
+        return;
+      }
+      syncConfig = { gistId, token };
+      localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncConfig));
+      closeSyncModal();
+      if (shouldPull) {
+        await pullFromCloud(true);
+      } else {
+        await pushToCloud(true);
+      }
+    }
+
+    // Web Audio API 合成音效
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      return audioCtx;
+    }
+
+    function playSuccessSound() {
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.07);
+        osc.frequency.setValueAtTime(783.99, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      } catch (e) {}
+    }
+
+    function playAlarmSound() {
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+        for (let i = 0; i < 3; i++) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(880, now + i * 0.22);
+          gain.gain.setValueAtTime(0.08, now + i * 0.22);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.22 + 0.15);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.22);
+          osc.stop(now + i * 0.22 + 0.15);
+        }
+      } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function render(triggerCloud = true) {
+      document.getElementById('todayDate').textContent = `DATE: ${getTodayStr()}`;
+      document.getElementById('coinDisplay').textContent = state.coins;
+      const todayKey = getTodayStr();
+      document.getElementById('todayCount').textContent = state.history[todayKey] || 0;
+
+      document.getElementById('bossNameDisplay').textContent = state.boss.name;
+      const hpPct = Math.max(0, Math.min(100, (state.boss.hp / state.boss.maxHp) * 100));
+      document.getElementById('bossHpFill').style.width = hpPct + '%';
+      document.getElementById('bossHpText').textContent = `${state.boss.hp} / ${state.boss.maxHp} HP`;
+
+      ['en', 'math', '408'].forEach(cat => {
+        const ul = document.getElementById(`list-${cat}`);
+        ul.innerHTML = '';
+        const list = state.tasks[cat] || [];
+        const doneCount = list.filter(t => t.done).length;
+        document.getElementById(`count-${cat}`).textContent = `${doneCount}/${list.length}`;
+
+        list.forEach(task => {
+          const li = document.createElement('li');
+          li.className = `task-item ${task.done ? 'done' : ''}`;
+          li.innerHTML = `
+            <label class="task-left">
+              <input type="checkbox" class="task-checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask('${cat}', '${task.id}')" />
+              <span class="task-name">${escapeHtml(task.text)}</span>
+            </label>
+            <span class="task-reward mono">+${task.coins}G</span>
+            <button class="del-btn" onclick="deleteTask('${cat}', '${task.id}')" title="删除">✕</button>
+          `;
+          ul.appendChild(li);
+        });
+      });
+
+      const shopGrid = document.getElementById('shopGrid');
+      shopGrid.innerHTML = '';
+      state.shop.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'shop-item';
+        div.innerHTML = `
+          <div class="shop-info">
+            <h4>${escapeHtml(item.name)}</h4>
+            <div class="shop-cost mono">${item.cost} 金币</div>
+          </div>
+          <div style="display:flex; gap:4px; align-items:center;">
+            <button class="primary" onclick="buyItem('${item.id}')">兑换</button>
+            <button class="del-btn" onclick="deleteShopItem('${item.id}')">✕</button>
+          </div>
+        `;
+        shopGrid.appendChild(div);
+      });
+
+      renderHeatmap();
+      saveState(triggerCloud);
+    }
+
+    function renderHeatmap() {
+      const grid = document.getElementById('heatmapGrid');
+      grid.innerHTML = '';
+      const today = new Date();
+      for (let i = 97; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const count = state.history[key] || 0;
+        const cell = document.createElement('div');
+        let level = '';
+        if (count >= 6) level = 'heat-4';
+        else if (count >= 4) level = 'heat-3';
+        else if (count >= 2) level = 'heat-2';
+        else if (count >= 1) level = 'heat-1';
+        cell.className = `heat-cell ${level}`;
+        cell.title = `${key}: 完成 ${count} 项任务`;
+        grid.appendChild(cell);
+      }
+    }
+
+    function toggleTask(cat, id) {
+      const task = state.tasks[cat].find(t => t.id === id);
+      if (!task) return;
+      const todayKey = getTodayStr();
+      task.done = !task.done;
+      if (task.done) {
+        state.coins += task.coins;
+        state.history[todayKey] = (state.history[todayKey] || 0) + 1;
+        state.boss.hp = Math.max(0, state.boss.hp - task.coins);
+        playSuccessSound();
+        triggerBossHit(task.coins);
+        showToast(`[TASK_PASSED] +${task.coins} 金币 | Boss -${task.coins} HP`);
+      } else {
+        state.coins = Math.max(0, state.coins - task.coins);
+        state.history[todayKey] = Math.max(0, (state.history[todayKey] || 1) - 1);
+        state.boss.hp = Math.min(state.boss.maxHp, state.boss.hp + task.coins);
+      }
+      render(true);
+    }
+
+    function triggerBossHit(dmg) {
+      const panel = document.getElementById('bossPanel');
+      panel.classList.remove('boss-shake');
+      void panel.offsetWidth;
+      panel.classList.add('boss-shake');
+      const floatEl = document.createElement('div');
+      floatEl.className = 'crit-float mono';
+      floatEl.textContent = `-${dmg} CRIT!`;
+      panel.appendChild(floatEl);
+      setTimeout(() => floatEl.remove(), 900);
+    }
+
+    function addTask(cat) {
+      const input = document.getElementById(`input-${cat}`);
+      const coinInput = document.getElementById(`coin-${cat}`);
+      const text = input.value.trim();
+      const coins = parseInt(coinInput.value, 10) || 20;
+      if (!text) return;
+      state.tasks[cat].push({ id: 't_' + Date.now(), text, coins, done: false });
+      input.value = '';
+      render(true);
+    }
+
+    function deleteTask(cat, id) {
+      state.tasks[cat] = state.tasks[cat].filter(t => t.id !== id);
+      render(true);
+    }
+
+    function resetTodayTasks() {
+      if (!confirm('确定重置今天所有任务的勾选状态吗？（金币和热力图不会清空）')) return;
+      ['en', 'math', '408'].forEach(cat => state.tasks[cat].forEach(t => t.done = false));
+      render(true);
+    }
+
+    function editBoss() {
+      const name = prompt('输入新的 Boss 名称：', state.boss.name);
+      if (name && name.trim()) state.boss.name = name.trim();
+      const maxHp = parseInt(prompt('设置 Boss 总血量：', state.boss.maxHp), 10);
+      if (maxHp && maxHp > 0) {
+        state.boss.maxHp = maxHp;
+        state.boss.hp = Math.min(state.boss.hp, maxHp);
+      }
+      render(true);
+    }
+
+    function resetBossHp() {
+      state.boss.hp = state.boss.maxHp;
+      showToast('Boss 已满血复活，继续推进！');
+      render(true);
+    }
+
+    function addShopItem() {
+      const name = document.getElementById('shopNameInput').value.trim();
+      const cost = parseInt(document.getElementById('shopCostInput').value, 10) || 50;
+      if (!name) return;
+      state.shop.push({ id: 's_' + Date.now(), name, cost });
+      document.getElementById('shopNameInput').value = '';
+      render(true);
+    }
+
+    function buyItem(id) {
+      const item = state.shop.find(s => s.id === id);
+      if (!item) return;
+      if (state.coins < item.cost) {
+        showToast(`金币不足！还需要 ${item.cost - state.coins} 金币`);
+        return;
+      }
+      state.coins -= item.cost;
+      playSuccessSound();
+      showToast(`已兑换【${item.name}】，安心去享受吧！`);
+      render(true);
+    }
+
+    function deleteShopItem(id) {
+      state.shop = state.shop.filter(s => s.id !== id);
+      render(true);
+    }
+
+    // 8分钟防空转计时器
+    let timerSeconds = 8 * 60;
+    let timerDefault = 8 * 60;
+    let timerInterval = null;
+
+    function updateTimerUI() {
+      const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+      const s = String(timerSeconds % 60).padStart(2, '0');
+      const disp = document.getElementById('timerDisplay');
+      disp.textContent = `${m}:${s}`;
+      disp.classList.toggle('warning', timerSeconds === 0);
+    }
+
+    function setTimer(mins) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerDefault = mins * 60;
+      timerSeconds = timerDefault;
+      document.getElementById('timerToggleBtn').textContent = '开始计时';
+      document.getElementById('timerTip').textContent = `已设为 ${mins} 分钟，到点立刻停笔复盘。`;
+      updateTimerUI();
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('timerToggleBtn');
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        btn.textContent = '继续计时';
+      } else {
+        if (timerSeconds === 0) timerSeconds = timerDefault;
+        btn.textContent = '暂停';
+        timerInterval = setInterval(() => {
+          timerSeconds--;
+          updateTimerUI();
+          if (timerSeconds <= 0) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            btn.textContent = '重新开始';
+            playAlarmSound();
+            document.getElementById('timerTip').textContent = '⚠️ 时间到！立刻停笔看解析、标错题，绝不空转！';
+            showToast('⏱ 时间到！立刻看解析，拒绝内耗！');
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = timerDefault;
+      document.getElementById('timerToggleBtn').textContent = '开始计时';
+      document.getElementById('timerTip').textContent = '单题卡壳超 8 分钟立刻停笔看解析，拒绝内耗。';
+      updateTimerUI();
+    }
+
+    render(false);
+    updateTimerUI();
+    if (syncConfig.gistId && syncConfig.token) {
+      pullFromCloud(false);
+    }
+  </script>
+</body>
+</html>
