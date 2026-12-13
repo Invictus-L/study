@@ -36,7 +36,7 @@ def github_request(url, method="GET", payload=None):
         return json.loads(resp.read().decode("utf-8"))
 
 def generate_lesson_and_quiz(subject_name, topic, level):
-    url = "https://api.deepseek.com/chat/completions"
+    url = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
     headers = {
         "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
         "Content-Type": "application/json"
@@ -60,7 +60,7 @@ def generate_lesson_and_quiz(subject_name, topic, level):
 注意：answer 只能是 "A"、"B"、"C"、"D" 四个大写字母之一。"""
 
     payload = {
-        "model": "deepseek-chat",
+        "model": "qwen-plus",
         "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": "你是一位严谨且通俗易懂的考研与技术学习导师，只输出标准 JSON。"},
